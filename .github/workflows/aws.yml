@@ -1,0 +1,67 @@
+name: 🚀 Deploy .NET CRM API
+
+on:
+  push:
+    branches:
+      - uat  
+
+env:
+  REMOTE_HOST: 97.74.89.17
+  REMOTE_USER: jenkinsuser
+  REMOTE_PATH: C:/TTH/Sites/crm-api
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+
+    steps:
+    # ======================
+    # 1. CHECKOUT
+    # ======================
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    # ======================
+    # 2. SETUP .NET
+    # ======================
+    - name: ⚙️ Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '8.0.x'
+
+    # ======================
+    # 3. BUILD
+    # ======================
+    - name: 📦 Restore
+      run: dotnet restore
+
+    - name: 🔨 Build
+      run: dotnet build --configuration Release --no-restore
+
+    - name: 📦 Publish
+      run: dotnet publish -c Release -o publish
+
+    # ======================
+    # 4. DEPLOY
+    # ======================
+    - name: 🚀 Upload to Server
+      uses: appleboy/scp-action@v0.1.7
+      with:
+        host: ${{ env.REMOTE_HOST }}
+        username: ${{ env.REMOTE_USER }}
+        key: ${{ secrets.SSH_PRIVATE_KEY }}
+        source: "publish/*"
+        target: "${{ env.REMOTE_PATH }}"
+
+    # ======================
+    # 5. RESTART APP (OPTIONAL)
+    # ======================
+    - name: 🔄 Restart App (IIS)
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ env.REMOTE_HOST }}
+        username: ${{ env.REMOTE_USER }}
+        key: ${{ secrets.SSH_PRIVATE_KEY }}
+        script: |
+          echo "Restarting IIS..."
+          powershell -Command "iisreset"
